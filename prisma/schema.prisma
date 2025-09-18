@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  DRIVER
+  ADMIN
+}
+
+enum RideTypes {
+  Ride
+  Comfort
+  Moto
+}
+
+enum rideStatus {
+  requested
+  accepted
+  canceled
+  completed
+  EXPIRED
+}
+
+model User {
+  id              String               @id @default(auto()) @map("_id") @db.ObjectId
+  phoneNumber     String?
+  email           String?
+  role            Role                 @default(CUSTOMER)
+  username        String?
+  profileImage    String?
+  password        String?
+  isSuspend       Boolean              @default(false)
+  isVerified      Boolean              @default(false)
+  credentials     VerifiedCredential[]
+  driverDetails   DriverDetail[]
+  insurenceDetail insurenceDetail[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  interiorImages  interiorImages[]
+  notificationIds String[]             @default([])
+  exteriorImages  exteriorImages[]
+
+  savedPlaces savedPlaces[]
+
+  UserLocation UserLocation[]
+
+  Ride         Ride[] @relation("CustomerRides")
+  ridesAsRider Ride[] @relation("RiderRides")
+
+  Support Support[]
+  reviews reviews[] @relation("RidesReviews")
+
+  cancelRidesAsDriver   rideIssues[]     @relation("RidesCancelDriver")
+  cancelRidesAsCustomer rideIssues[]     @relation("RidesCancelCustomer")
+  notification          notification[]
+  customerReview        customerReview[]
+}
+
+model notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  title     String
+  body      String
+  imageUrl  String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model savedPlaces {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  latitude  String
+  longitude String
+  title     String
+  location  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Support {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DriverDetail {
+  id                       String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId                   String    @db.ObjectId
+  user                     User      @relation(fields: [userId], references: [id])
+  licenseNumber            String?
+  licenseExpiry            String?
+  drivingLicenseFrontImage String?
+  drivingLicenseBackImage  String?
+  selfieImage              String?
+  vehicleNumber            String?
+  vehicleIssueState        String?
+  vehicleType              RideTypes @default(Moto)
+  isApproved               Boolean   @default(false)
+  isRejected               Boolean   @default(false)
+  address                  String?
+  latitude                 String?
+  longitude                String?
+  vehicleModel             String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+}
+
+model customerReview {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  rideId    String
+  rating    String   @default("0")
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Ride {
+  id              String     @id @default(auto()) @map("_id") @db.ObjectId
+  status          rideStatus @default(requested)
+  rideType        RideTypes  @default(Ride)
+  from            String
+  customerId      String?
+  customer        User?      @relation("CustomerRides", fields: [customerId], references: [id])
+  riderId         String?
+  rider           User?      @relation("RiderRides", fields: [riderId], references: [id])
+  to              String
+  pickupLocation  Json?
+  dropoffLocation Json?
+  recommendedFare Float?
+  acceptedAt      DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  canceledAt      DateTime?
+  distanceKm      Float?
+  distanceMiles   Float?
+  isPaid          Boolean    @default(false)
+  offeredFare     Float?
+  createdAt       DateTime   @default(now())
+  reviews         reviews[]  @relation("rides")
+}
+
+model rideIssues {
+  id         String  @id @default(auto()) @map("_id") @db.ObjectId
+  customerId String
+  driverid   String
+  customer   User?   @relation("RidesCancelCustomer", fields: [customerId], references: [id])
+  driver     User?   @relation("RidesCancelDriver", fields: [customerId], references: [id])
+  reason     String
+  message    String?
+
+  createdAt DateTime @default(now())
+}
+
+model reviews {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  rideId     String
+  ride       Ride     @relation("rides", fields: [rideId], references: [id])
+  customerId String
+  customer   User     @relation("RidesReviews", fields: [customerId], references: [id])
+  rating     String
+  message    String
+  experience String[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model UserLocation {
+  id        String               @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String               @unique @db.ObjectId
+  user      User                 @relation(fields: [userId], references: [id])
+  location  Unsupported("Point")
+  updatedAt DateTime             @updatedAt
+}
+
+model interiorImages {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model exteriorImages {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model insurenceDetail {
+  id                        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId                    String   @db.ObjectId
+  user                      User     @relation(fields: [userId], references: [id])
+  firstName                 String?
+  lastName                  String?
+  country                   String?
+  zipCode                   String?
+  insuranceCompany          String?
+  insurancePolicyNumber     String?
+  policyStartDate           String?
+  isInsurenceFullCovered    Boolean  @default(false)
+  isLiabilityCovered        Boolean  @default(false)
+  isPayDamageVehicleCovered Boolean  @default(false)
+  policyEndDate             String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+}
+
+model VerifiedCredential {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  otp       String?
+  verified  Boolean  @default(false)
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
